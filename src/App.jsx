@@ -5,25 +5,44 @@ import Footer from "./components/layout/Footer";
 
 import Home from "./pages/Home";
 import Jobs from "./pages/Jobs";
+import JobDetails from "./pages/JobDetails";
+import SavedJobs from "./pages/SavedJobs";
+import ApplicationForm from "./pages/ApplicationForm";
+import ApplicationTracking from "./pages/ApplicationTracking";
+import NotFound from "./pages/NotFound";
+
+import JobProvider from "./context/JobContext";
 
 const App = () => {
   return (
-    <BrowserRouter>
-      <div className="flex min-h-screen flex-col">
+    <JobProvider>
+      <BrowserRouter>
+        <div className="flex min-h-screen flex-col">
+          <Navbar />
 
-        <Navbar />
+          <main className="flex-1">
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/jobs" element={<Jobs />} />
+              <Route path="/jobs/:id" element={<JobDetails />} />
+              <Route path="/saved-jobs" element={<SavedJobs />} />
 
-        <main className="flex-1">
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/jobs" element={<Jobs />} />
-          </Routes>
-        </main>
+              {/* Phase 4 */}
+              <Route path="/apply" element={<ApplicationForm />} />
 
-        <Footer />
+              <Route
+                path="/applications"
+                element={<ApplicationTracking />}
+              />
 
-      </div>
-    </BrowserRouter>
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </main>
+
+          <Footer />
+        </div>
+      </BrowserRouter>
+    </JobProvider>
   );
 };
 
