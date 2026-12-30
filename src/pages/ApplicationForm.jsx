@@ -1,7 +1,11 @@
 
 import { useState } from "react";
-import { useForm, useFieldArray } from "react-hook-form";
+import {
+  useForm,
+  useFieldArray,
+} from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import {
   ArrowLeft,
@@ -20,6 +24,8 @@ import ResumeUpload from "../components/application/ResumeUpload";
 import ReviewApplication from "../components/application/ReviewApplication";
 
 import { applicationSchema } from "../utils/validators";
+import { submitApplication } from "../services/applicationService";
+import { useAuth } from "../context/AuthContext";
 
 const initialValues = {
   firstName: "",
@@ -62,7 +68,16 @@ const initialValues = {
 
 const ApplicationForm = () => {
   const [currentStep, setCurrentStep] = useState(1);
-  const [submittedApplication, setSubmittedApplication] = useState(null);
+  const [submittedApplication, setSubmittedApplication] =
+    useState(null);
+  const [submitError, setSubmitError] = useState("");
+
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  const jobId = searchParams.get("jobId");
+
+  const { user, authLoading } = useAuth();
 
   const {
     register,
@@ -117,7 +132,10 @@ const ApplicationForm = () => {
     }
 
     if (currentStep === 2) {
-      fieldsToValidate = ["hasNoExperience", "experiences"];
+      fieldsToValidate = [
+        "hasNoExperience",
+        "experiences",
+      ];
     }
 
     if (currentStep === 3) {
@@ -135,57 +153,62 @@ const ApplicationForm = () => {
     const isValid = await trigger(fieldsToValidate);
 
     if (isValid) {
-      setCurrentStep((previous) => Math.min(previous + 1, 6));
+      setCurrentStep((previous) =>
+        Math.min(previous + 1, 6)
+      );
     }
   };
 
   // Navigate to previous step
   const handlePrevious = () => {
-    setCurrentStep((previous) => Math.max(previous - 1, 1));
+    setCurrentStep((previous) =>
+      Math.max(previous - 1, 1)
+    );
   };
 
-  // Submit application
-  const onSubmit = (data) => {
-    // Store resume metadata rather than the raw File object.
-    const resumeMetadata = data.resume
-      ? {
-          name: data.resume.name,
-          size: data.resume.size,
-          type: data.resume.type,
-          lastModified: data.resume.lastModified,
-        }
-      : null;
+  // Submit application to Supabase
+  const onSubmit = async (data) => {
+    setSubmitError("");
 
-    const application = {
-      ...data,
-      resume: resumeMetadata,
-      id: `APP-${Date.now()}`,
-      submittedAt: new Date().toISOString(),
-      status: "Submitted",
-    };
+    if (authLoading) {
+      setSubmitError(
+        "Please wait while your account is loading."
+      );
+      return;
+    }
+
+    if (!user) {
+      setSubmitError(
+        "Please log in before submitting your application."
+      );
+      return;
+    }
 
     try {
-      const existingApplications = JSON.parse(
-        localStorage.getItem("careerhub_applications") || "[]"
+      const savedApplication = await submitApplication(
+        data,
+        user.id,
+        jobId
       );
 
-      const applications = Array.isArray(existingApplications)
-        ? existingApplications
-        : [];
-
-      applications.push(application);
-
-      localStorage.setItem(
-        "careerhub_applications",
-        JSON.stringify(applications)
-      );
-
-      setSubmittedApplication(application);
+      // Prepare data for the success screen
+      setSubmittedApplication({
+        id: savedApplication.id,
+        firstName: savedApplication.first_name,
+        lastName: savedApplication.last_name,
+        resume: savedApplication.resume,
+        status: savedApplication.status,
+        submittedAt: savedApplication.submitted_at,
+      });
     } catch (error) {
-      console.error("Unable to save application:", error);
+      console.error(
+        "Unable to submit application:",
+        error
+      );
 
-      alert(
-        "Your application could not be saved. Please check your browser storage and try again."
+      setSubmitError(
+        error.message ||
+          "Your application could not be submitted. Please try again."
       );
     }
   };
@@ -205,15 +228,17 @@ const ApplicationForm = () => {
           </h1>
 
           <p className="mt-3 text-sm leading-6 text-slate-500">
-            Your application has been saved successfully in this browser.
+            Your application has been successfully saved
+            to our database.
           </p>
 
           <div className="mt-6 rounded-xl bg-slate-50 p-4 text-left">
+
             <p className="text-xs font-medium text-slate-400">
               Application Reference
             </p>
 
-            <p className="mt-1 font-semibold text-slate-800">
+            <p className="mt-1 break-all font-semibold text-slate-800">
               {submittedApplication.id}
             </p>
 
@@ -231,7 +256,8 @@ const ApplicationForm = () => {
             </p>
 
             <p className="mt-1 text-sm font-medium text-slate-800">
-              {submittedApplication.resume?.name || "Not provided"}
+              {submittedApplication.resume?.name ||
+                "Not provided"}
             </p>
 
             <p className="mt-3 text-xs font-medium text-slate-400">
@@ -241,11 +267,12 @@ const ApplicationForm = () => {
             <p className="mt-1 text-sm font-semibold text-green-600">
               {submittedApplication.status}
             </p>
+
           </div>
 
           <button
             type="button"
-            onClick={() => window.location.assign("/jobs")}
+            onClick={() => navigate("/jobs")}
             className="mt-7 w-full rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
           >
             Explore More Jobs
@@ -262,6 +289,7 @@ const ApplicationForm = () => {
 
         {/* Page Heading */}
         <div className="mb-8 text-center">
+
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-white">
             <BriefcaseBusiness size={27} />
           </div>
@@ -271,8 +299,10 @@ const ApplicationForm = () => {
           </h1>
 
           <p className="mt-2 text-sm text-slate-500">
-            Take the next step in your career journey. Fill in your information below.
+            Take the next step in your career journey.
+            Fill in your information below.
           </p>
+
         </div>
 
         {/* Form Card */}
@@ -338,13 +368,22 @@ const ApplicationForm = () => {
             />
           )}
 
+          {/* Submission Error */}
+          {submitError && (
+            <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+              {submitError}
+            </div>
+          )}
+
           {/* Navigation */}
           <div className="mt-10 flex items-center justify-between border-t border-slate-100 pt-6">
 
             <button
               type="button"
               onClick={handlePrevious}
-              disabled={currentStep === 1 || isSubmitting}
+              disabled={
+                currentStep === 1 || isSubmitting
+              }
               className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ArrowLeft size={17} />
@@ -368,19 +407,24 @@ const ApplicationForm = () => {
               <button
                 type="button"
                 onClick={handleSubmit(onSubmit)}
-                disabled={isSubmitting}
-                className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-green-700 disabled:opacity-50"
+                disabled={isSubmitting || authLoading}
+                className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Send size={17} />
-                Submit Application
+
+                {isSubmitting
+                  ? "Submitting..."
+                  : "Submit Application"}
               </button>
             )}
 
           </div>
+
         </div>
 
         <p className="mt-6 text-center text-xs text-slate-400">
-          Your application information is stored locally in this demo.
+          Your application information is securely
+          submitted to our database.
         </p>
 
       </div>

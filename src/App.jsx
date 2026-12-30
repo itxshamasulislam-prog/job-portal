@@ -14,7 +14,7 @@ import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import NotFound from "./pages/NotFound";
 
-import JobProvider from "./context/JobContext";
+import { JobProvider } from "./context/JobContext";
 import { AuthProvider } from "./context/AuthContext";
 
 const App = () => {
@@ -32,12 +32,15 @@ const App = () => {
                 <Route path="/jobs/:id" element={<JobDetails />} />
                 <Route path="/saved-jobs" element={<SavedJobs />} />
                 <Route path="/apply" element={<ApplicationForm />} />
+
                 <Route
                   path="/applications"
                   element={<ApplicationTracking />}
                 />
+
                 <Route path="/login" element={<Login />} />
                 <Route path="/signup" element={<Signup />} />
+
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </main>

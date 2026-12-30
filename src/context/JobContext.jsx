@@ -3,40 +3,122 @@ import {
   createContext,
   useEffect,
   useReducer,
+  useState,
 } from "react";
 
 import jobReducer, {
   initialState,
 } from "../reducers/jobReducer";
 
+import { useAuth } from "./AuthContext";
+
 import {
-  getSavedJobs,
-  saveJobsToStorage,
-} from "../utils/storage";
+  getSavedJobIds,
+  addSavedJob,
+  removeSavedJob,
+  removeAllSavedJobs,
+} from "../services/savedJobService";
 
-export const JobContext = createContext(null);
+const JobContext = createContext(null);
 
-const JobProvider = ({ children }) => {
+export const JobProvider = ({ children }) => {
   const [state, dispatch] = useReducer(
     jobReducer,
-    initialState,
-    (initial) => ({
-      ...initial,
-      savedJobIds: getSavedJobs(),
-    })
+    initialState
   );
 
-  // Persist saved jobs whenever the state changes
-  useEffect(() => {
-    saveJobsToStorage(state.savedJobIds);
-  }, [state.savedJobIds]);
+  const [savedJobsLoading, setSavedJobsLoading] = useState(true);
+  const [savedJobsError, setSavedJobsError] = useState("");
 
-  // Save or unsave a job
-  const toggleSaveJob = (jobId) => {
-    dispatch({
-      type: "TOGGLE_SAVE_JOB",
-      payload: jobId,
-    });
+  const { user, authLoading } = useAuth();
+
+  // Load saved jobs whenever the authenticated user changes
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadSavedJobs = async () => {
+      if (authLoading) {
+        return;
+      }
+
+      setSavedJobsError("");
+      setSavedJobsLoading(true);
+
+      if (!user) {
+        dispatch({
+          type: "CLEAR_SAVED_JOBS",
+        });
+
+        setSavedJobsLoading(false);
+        return;
+      }
+
+      try {
+        const savedJobIds = await getSavedJobIds(user.id);
+
+        if (!isMounted) return;
+
+        dispatch({
+          type: "LOAD_SAVED_JOBS",
+          payload: savedJobIds,
+        });
+      } catch (error) {
+        console.error("Failed to load saved jobs:", error);
+
+        if (isMounted) {
+          setSavedJobsError(
+            "Unable to load your saved jobs."
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setSavedJobsLoading(false);
+        }
+      }
+    };
+
+    loadSavedJobs();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [user?.id, authLoading]);
+
+  // Save or remove a job
+  const toggleSaveJob = async (jobId) => {
+    if (!user) {
+      return {
+        success: false,
+        message: "Please log in to save jobs.",
+      };
+    }
+
+    const isSaved = state.savedJobIds.includes(jobId);
+
+    try {
+      if (isSaved) {
+        await removeSavedJob(user.id, jobId);
+      } else {
+        await addSavedJob(user.id, jobId);
+      }
+
+      dispatch({
+        type: "TOGGLE_SAVE_JOB",
+        payload: jobId,
+      });
+
+      return {
+        success: true,
+        saved: !isSaved,
+      };
+    } catch (error) {
+      console.error("Failed to update saved job:", error);
+
+      return {
+        success: false,
+        message: "Unable to update saved jobs. Please try again.",
+      };
+    }
   };
 
   // Check whether a job is saved
@@ -45,24 +127,49 @@ const JobProvider = ({ children }) => {
   };
 
   // Clear all saved jobs
-  const clearSavedJobs = () => {
-    dispatch({
-      type: "CLEAR_SAVED_JOBS",
-    });
-  };
+  const clearSavedJobs = async () => {
+    if (!user) {
+      return {
+        success: false,
+        message: "Please log in first.",
+      };
+    }
 
-  const value = {
-    savedJobIds: state.savedJobIds,
-    toggleSaveJob,
-    isJobSaved,
-    clearSavedJobs,
+    try {
+      await removeAllSavedJobs(user.id);
+
+      dispatch({
+        type: "CLEAR_SAVED_JOBS",
+      });
+
+      return {
+        success: true,
+      };
+    } catch (error) {
+      console.error("Failed to clear saved jobs:", error);
+
+      return {
+        success: false,
+        message: "Unable to clear saved jobs. Please try again.",
+      };
+    }
   };
 
   return (
-    <JobContext.Provider value={value}>
+    <JobContext.Provider
+      value={{
+        savedJobIds: state.savedJobIds,
+        toggleSaveJob,
+        isJobSaved,
+        clearSavedJobs,
+        savedJobsLoading,
+        savedJobsError,
+        isAuthenticated: Boolean(user),
+      }}
+    >
       {children}
     </JobContext.Provider>
   );
 };
 
-export default JobProvider;
+export default JobContext;

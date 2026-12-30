@@ -1,5 +1,7 @@
 
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+
 import {
   Search,
   ArrowRight,
@@ -9,15 +11,52 @@ import {
   TrendingUp,
 } from "lucide-react";
 
-import { useState } from "react";
-import { jobs } from "../data/jobs";
 import JobCard from "../components/jobs/JobCard";
+import { getJobs } from "../services/jobService";
 
 const Home = () => {
+  const navigate = useNavigate();
+
   const [searchTerm, setSearchTerm] = useState("");
   const [location, setLocation] = useState("");
 
-  const featuredJobs = jobs.slice(0, 4);
+  const [featuredJobs, setFeaturedJobs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [retryKey, setRetryKey] = useState(0);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchFeaturedJobs = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const data = await getJobs();
+
+        if (isMounted) {
+          setFeaturedJobs(data.slice(0, 4));
+        }
+      } catch (err) {
+        console.error("Failed to fetch featured jobs:", err.message);
+
+        if (isMounted) {
+          setError("Unable to load featured jobs. Please try again.");
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchFeaturedJobs();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [retryKey]);
 
   const handleSearch = (event) => {
     event.preventDefault();
@@ -32,14 +71,32 @@ const Home = () => {
       params.set("location", location.trim());
     }
 
-    window.location.href = `/jobs?${params.toString()}`;
+    const queryString = params.toString();
+
+    navigate(queryString ? `/jobs?${queryString}` : "/jobs");
   };
 
   const categories = [
-    { name: "Development", count: "Software & Web", icon: BriefcaseBusiness },
-    { name: "Design", count: "UI/UX & Product", icon: TrendingUp },
-    { name: "Marketing", count: "Digital Marketing", icon: Users },
-    { name: "Business", count: "Management & Sales", icon: Building2 },
+    {
+      name: "Development",
+      count: "Software & Web",
+      icon: BriefcaseBusiness,
+    },
+    {
+      name: "Design",
+      count: "UI/UX & Product",
+      icon: TrendingUp,
+    },
+    {
+      name: "Marketing",
+      count: "Digital Marketing",
+      icon: Users,
+    },
+    {
+      name: "Business",
+      count: "Management & Sales",
+      icon: Building2,
+    },
   ];
 
   return (
@@ -69,6 +126,7 @@ const Home = () => {
           >
             <div className="flex flex-1 items-center gap-3 px-3">
               <Search className="shrink-0 text-slate-400" size={21} />
+
               <input
                 type="text"
                 value={searchTerm}
@@ -80,6 +138,7 @@ const Home = () => {
 
             <div className="flex flex-1 items-center gap-3 border-t border-slate-100 px-3 sm:border-l sm:border-t-0">
               <Building2 className="shrink-0 text-slate-400" size={21} />
+
               <input
                 type="text"
                 value={location}
@@ -113,6 +172,7 @@ const Home = () => {
               <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">
                 Explore Job Categories
               </h2>
+
               <p className="mt-2 text-slate-500">
                 Find opportunities in your preferred industry.
               </p>
@@ -143,7 +203,10 @@ const Home = () => {
 
                   <span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-blue-600">
                     Explore Jobs
-                    <ArrowRight size={15} className="transition group-hover:translate-x-1" />
+                    <ArrowRight
+                      size={15}
+                      className="transition group-hover:translate-x-1"
+                    />
                   </span>
                 </Link>
               );
@@ -161,6 +224,7 @@ const Home = () => {
               <h2 className="text-2xl font-bold text-slate-900 sm:text-3xl">
                 Featured Opportunities
               </h2>
+
               <p className="mt-2 text-slate-500">
                 Explore some of our latest job opportunities.
               </p>
@@ -175,11 +239,49 @@ const Home = () => {
             </Link>
           </div>
 
-          <div className="grid gap-5">
-            {featuredJobs.map((job) => (
-              <JobCard key={job.id} job={job} />
-            ))}
-          </div>
+          {loading ? (
+            <div className="flex min-h-48 items-center justify-center">
+              <div className="text-center">
+                <div className="mx-auto h-9 w-9 animate-spin rounded-full border-4 border-blue-100 border-t-blue-600" />
+                <p className="mt-4 text-sm text-slate-500">
+                  Loading featured jobs...
+                </p>
+              </div>
+            </div>
+          ) : error ? (
+            <div className="rounded-2xl border border-red-100 bg-white px-6 py-12 text-center">
+              <p className="text-sm text-red-600">{error}</p>
+
+              <button
+                type="button"
+                onClick={() => setRetryKey((previous) => previous + 1)}
+                className="mt-5 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+              >
+                Try Again
+              </button>
+            </div>
+          ) : featuredJobs.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center">
+              <BriefcaseBusiness
+                size={35}
+                className="mx-auto text-slate-300"
+              />
+
+              <h3 className="mt-4 font-bold text-slate-900">
+                No Featured Jobs Available
+              </h3>
+
+              <p className="mt-2 text-sm text-slate-500">
+                New opportunities will appear here when available.
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-5">
+              {featuredJobs.map((job) => (
+                <JobCard key={job.id} job={job} />
+              ))}
+            </div>
+          )}
 
         </div>
       </section>
@@ -187,6 +289,7 @@ const Home = () => {
       {/* CTA */}
       <section className="px-4 py-16 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl rounded-3xl bg-slate-950 px-6 py-14 text-center sm:px-12">
+
           <h2 className="text-3xl font-bold text-white">
             Ready to Take the Next Step?
           </h2>
@@ -203,6 +306,7 @@ const Home = () => {
             Explore Jobs
             <ArrowRight size={18} />
           </Link>
+
         </div>
       </section>
 

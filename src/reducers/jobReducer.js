@@ -12,15 +12,15 @@ const jobReducer = (state, action) => {
       };
 
     case "TOGGLE_SAVE_JOB": {
-      const jobId = action.payload;
-
-      const isAlreadySaved = state.savedJobIds.includes(jobId);
+      const isSaved = state.savedJobIds.includes(action.payload);
 
       return {
         ...state,
-        savedJobIds: isAlreadySaved
-          ? state.savedJobIds.filter((id) => id !== jobId)
-          : [...state.savedJobIds, jobId],
+        savedJobIds: isSaved
+          ? state.savedJobIds.filter(
+              (id) => id !== action.payload
+            )
+          : [...state.savedJobIds, action.payload],
       };
     }
 

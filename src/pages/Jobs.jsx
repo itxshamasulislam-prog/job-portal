@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
 
-import { jobs } from "../data/jobs";
+import { useEffect, useMemo, useState } from "react";
+
+import { getJobs } from "../services/jobService";
 
 import JobSearch from "../components/jobs/JobSearch";
 import JobFilters from "../components/jobs/JobFilters";
@@ -14,27 +15,58 @@ const initialFilters = {
 };
 
 const Jobs = () => {
+  // Jobs fetched from Supabase
+  const [jobs, setJobs] = useState([]);
+
+  // Loading and error states
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // Search states
   const [searchTerm, setSearchTerm] = useState("");
   const [location, setLocation] = useState("");
 
+  // Filter states
   const [filters, setFilters] = useState(initialFilters);
 
+  // Sorting state
   const [sortBy, setSortBy] = useState("newest");
+
+  // Fetch jobs from Supabase
+  const fetchJobs = async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const data = await getJobs();
+
+      setJobs(data);
+    } catch (err) {
+      console.error("Error fetching jobs:", err.message);
+      setError("Unable to load jobs. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchJobs();
+  }, []);
 
   // Search, filter and sort jobs
   const filteredJobs = useMemo(() => {
     let result = [...jobs];
 
-    // 1. Search by job title, company, description or skills
+    // 1. Search by title, company, description or skills
     if (searchTerm.trim()) {
       const query = searchTerm.toLowerCase().trim();
 
       result = result.filter((job) => {
         return (
-          job.title.toLowerCase().includes(query) ||
-          job.company.toLowerCase().includes(query) ||
-          job.description.toLowerCase().includes(query) ||
-          job.skills.some((skill) =>
+          job.title?.toLowerCase().includes(query) ||
+          job.company?.toLowerCase().includes(query) ||
+          job.description?.toLowerCase().includes(query) ||
+          job.skills?.some((skill) =>
             skill.toLowerCase().includes(query)
           )
         );
@@ -46,7 +78,7 @@ const Jobs = () => {
       const locationQuery = location.toLowerCase().trim();
 
       result = result.filter((job) =>
-        job.location.toLowerCase().includes(locationQuery)
+        job.location?.toLowerCase().includes(locationQuery)
       );
     }
 
@@ -72,11 +104,11 @@ const Jobs = () => {
     }
 
     // 6. Filter by minimum salary
-    // Salary filtering is limited to USD-denominated demo listings.
+    // Only compare USD salaries
     if (filters.minSalary > 0) {
       result = result.filter(
         (job) =>
-          job.salary.startsWith("$") &&
+          job.salary?.startsWith("$") &&
           job.salaryMin >= filters.minSalary
       );
     }
@@ -94,20 +126,21 @@ const Jobs = () => {
       );
     }
 
+    // Only compare USD salaries
     if (sortBy === "salary-high") {
-      result.sort(
-        (a, b) => b.salaryMin - a.salaryMin
-      );
+      result = result
+        .filter((job) => job.salary?.startsWith("$"))
+        .sort((a, b) => b.salaryMin - a.salaryMin);
     }
 
     if (sortBy === "salary-low") {
-      result.sort(
-        (a, b) => a.salaryMin - b.salaryMin
-      );
+      result = result
+        .filter((job) => job.salary?.startsWith("$"))
+        .sort((a, b) => a.salaryMin - b.salaryMin);
     }
 
     return result;
-  }, [searchTerm, location, filters, sortBy]);
+  }, [jobs, searchTerm, location, filters, sortBy]);
 
   // Clear all search and filter values
   const handleClearFilters = () => {
@@ -140,7 +173,6 @@ const Jobs = () => {
             </p>
           </div>
 
-          {/* Search Component */}
           <JobSearch
             searchTerm={searchTerm}
             setSearchTerm={setSearchTerm}
@@ -203,46 +235,83 @@ const Jobs = () => {
 
             </div>
 
-            {/* Job Cards */}
-            {filteredJobs.length > 0 ? (
-              <div className="space-y-4">
-
-                {filteredJobs.map((job) => (
-                  <JobCard
-                    key={job.id}
-                    job={job}
-                  />
-                ))}
-
-              </div>
-            ) : (
-
-              // Empty State
+            {/* Loading State */}
+            {loading && (
               <div className="rounded-2xl border border-slate-200 bg-white px-6 py-16 text-center">
+                <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-blue-100 border-t-blue-600" />
 
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-slate-100 text-2xl">
-                  🔍
-                </div>
+                <p className="mt-4 text-sm font-medium text-slate-600">
+                  Loading jobs...
+                </p>
+              </div>
+            )}
 
-                <h3 className="mt-5 text-xl font-bold text-slate-900">
-                  No Jobs Found
+            {/* Error State */}
+            {!loading && error && (
+              <div className="rounded-2xl border border-red-200 bg-white px-6 py-12 text-center">
+
+                <h3 className="text-lg font-bold text-red-600">
+                  Something went wrong
                 </h3>
 
-                <p className="mx-auto mt-2 max-w-md text-sm leading-7 text-slate-500">
-                  We couldn't find any jobs matching your search.
-                  Try changing your keywords or removing some filters.
+                <p className="mt-2 text-sm text-slate-500">
+                  {error}
                 </p>
 
                 <button
                   type="button"
-                  onClick={handleClearFilters}
-                  className="mt-6 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
+                  onClick={fetchJobs}
+                  className="mt-5 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
                 >
-                  Clear All Filters
+                  Try Again
                 </button>
 
               </div>
+            )}
 
+            {/* Job Cards */}
+            {!loading && !error && (
+              <>
+                {filteredJobs.length > 0 ? (
+                  <div className="space-y-4">
+
+                    {filteredJobs.map((job) => (
+                      <JobCard
+                        key={job.id}
+                        job={job}
+                      />
+                    ))}
+
+                  </div>
+                ) : (
+
+                  // Empty State
+                  <div className="rounded-2xl border border-slate-200 bg-white px-6 py-16 text-center">
+
+                    <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-slate-100 text-2xl">
+                      🔍
+                    </div>
+
+                    <h3 className="mt-5 text-xl font-bold text-slate-900">
+                      No Jobs Found
+                    </h3>
+
+                    <p className="mx-auto mt-2 max-w-md text-sm leading-7 text-slate-500">
+                      We couldn't find any jobs matching your search.
+                      Try changing your keywords or removing some filters.
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={handleClearFilters}
+                      className="mt-6 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
+                    >
+                      Clear All Filters
+                    </button>
+
+                  </div>
+                )}
+              </>
             )}
 
           </div>

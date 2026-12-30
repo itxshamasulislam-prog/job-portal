@@ -1,105 +1,133 @@
 
-import { createContext, useContext, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+
+import { supabase } from "../lib/supabaseClient";
 
 const AuthContext = createContext(null);
 
-const USERS_KEY = "careerhub_demo_users";
-const SESSION_KEY = "careerhub_current_user";
-
-const getStoredUsers = () => {
-  try {
-    return JSON.parse(localStorage.getItem(USERS_KEY)) || [];
-  } catch {
-    return [];
-  }
-};
-
-const getStoredUser = () => {
-  try {
-    return JSON.parse(localStorage.getItem(SESSION_KEY)) || null;
-  } catch {
-    return null;
-  }
-};
-
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(getStoredUser);
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
-  const signup = ({ name, email, password }) => {
-    const users = getStoredUsers();
+  useEffect(() => {
+    let mounted = true;
+
+    // Restore the existing Supabase session.
+    const restoreSession = async () => {
+      const { data, error } = await supabase.auth.getSession();
+
+      if (!mounted) return;
+
+      if (error) {
+        console.error("Session restoration failed:", error.message);
+      }
+
+      setUser(data?.session?.user ?? null);
+      setAuthLoading(false);
+    };
+
+    restoreSession();
+
+    // Listen for login, logout, and session changes.
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (mounted) {
+        setUser(session?.user ?? null);
+        setAuthLoading(false);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  // Signup with Supabase Auth.
+  const signup = async ({ name, email, password }) => {
     const normalizedEmail = email.trim().toLowerCase();
 
-    const alreadyExists = users.some(
-      (item) => item.email === normalizedEmail
-    );
-
-    if (alreadyExists) {
-      return {
-        success: false,
-        message: "An account with this email already exists.",
-      };
-    }
-
-    const newUser = {
-      id: `user-${Date.now()}`,
-      name: name.trim(),
+    const { data, error } = await supabase.auth.signUp({
       email: normalizedEmail,
-      // Demo only: never store real passwords like this in production.
       password,
-    };
+      options: {
+        data: {
+          full_name: name.trim(),
+        },
+      },
+    });
 
-    const updatedUsers = [...users, newUser];
-
-    localStorage.setItem(USERS_KEY, JSON.stringify(updatedUsers));
-
-    const sessionUser = {
-      id: newUser.id,
-      name: newUser.name,
-      email: newUser.email,
-    };
-
-    localStorage.setItem(SESSION_KEY, JSON.stringify(sessionUser));
-    setUser(sessionUser);
-
-    return { success: true };
-  };
-
-  const login = ({ email, password }) => {
-    const users = getStoredUsers();
-    const normalizedEmail = email.trim().toLowerCase();
-
-    const foundUser = users.find(
-      (item) =>
-        item.email === normalizedEmail &&
-        item.password === password
-    );
-
-    if (!foundUser) {
+    if (error) {
       return {
         success: false,
-        message: "Invalid email or password.",
+        message: error.message,
       };
     }
 
-    const sessionUser = {
-      id: foundUser.id,
-      name: foundUser.name,
-      email: foundUser.email,
+    return {
+      success: true,
+      needsEmailConfirmation: !data.session,
+      user: data.user,
     };
-
-    localStorage.setItem(SESSION_KEY, JSON.stringify(sessionUser));
-    setUser(sessionUser);
-
-    return { success: true };
   };
 
-  const logout = () => {
-    localStorage.removeItem(SESSION_KEY);
+  // Login with Supabase Auth.
+  const login = async ({ email, password }) => {
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: normalizedEmail,
+      password,
+    });
+
+    if (error) {
+      return {
+        success: false,
+        message: error.message,
+      };
+    }
+
+    return {
+      success: true,
+      user: data.user,
+    };
+  };
+
+  // Logout from Supabase.
+  const logout = async () => {
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      throw error;
+    }
+
     setUser(null);
   };
 
+  // Get the user's display name.
+  const displayName =
+    user?.user_metadata?.full_name ||
+    user?.user_metadata?.name ||
+    user?.email?.split("@")[0] ||
+    "";
+
   return (
-    <AuthContext.Provider value={{ user, signup, login, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        displayName,
+        authLoading,
+        signup,
+        login,
+        logout,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
