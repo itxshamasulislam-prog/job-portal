@@ -1,3 +1,4 @@
+
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 import Navbar from "./components/layout/Navbar";
@@ -26,15 +27,11 @@ const App = () => {
               <Route path="/jobs" element={<Jobs />} />
               <Route path="/jobs/:id" element={<JobDetails />} />
               <Route path="/saved-jobs" element={<SavedJobs />} />
-
-              {/* Phase 4 */}
               <Route path="/apply" element={<ApplicationForm />} />
-
               <Route
                 path="/applications"
                 element={<ApplicationTracking />}
               />
-
               <Route path="*" element={<NotFound />} />
             </Routes>
           </main>
