@@ -6,6 +6,7 @@ const steps = [
   "Experience",
   "Education",
   "Skills",
+  "Resume",
   "Review",
 ];
 
@@ -14,9 +15,9 @@ const FormProgress = ({ currentStep }) => {
     <div className="w-full">
       <div className="flex items-center justify-between">
         {steps.map((step, index) => {
-          const stepNumber = index + 1;
-          const isCompleted = currentStep > stepNumber;
-          const isActive = currentStep === stepNumber;
+          const number = index + 1;
+          const completed = currentStep > number;
+          const active = currentStep === number;
 
           return (
             <div
@@ -26,23 +27,19 @@ const FormProgress = ({ currentStep }) => {
               <div className="flex flex-col items-center gap-2">
                 <div
                   className={`flex h-9 w-9 items-center justify-center rounded-full border-2 text-sm font-semibold transition ${
-                    isCompleted || isActive
+                    completed || active
                       ? "border-blue-600 bg-blue-600 text-white"
                       : "border-slate-200 bg-white text-slate-400"
                   }`}
                 >
-                  {isCompleted ? (
-                    <Check size={17} />
-                  ) : (
-                    stepNumber
-                  )}
+                  {completed ? <Check size={17} /> : number}
                 </div>
 
                 <span
                   className={`hidden text-xs font-medium sm:block ${
-                    isActive
+                    active
                       ? "text-blue-600"
-                      : isCompleted
+                      : completed
                         ? "text-slate-700"
                         : "text-slate-400"
                   }`}
@@ -54,9 +51,7 @@ const FormProgress = ({ currentStep }) => {
               {index !== steps.length - 1 && (
                 <div
                   className={`mx-2 mb-6 h-0.5 flex-1 ${
-                    isCompleted
-                      ? "bg-blue-600"
-                      : "bg-slate-200"
+                    completed ? "bg-blue-600" : "bg-slate-200"
                   }`}
                 />
               )}
