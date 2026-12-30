@@ -1,7 +1,204 @@
-const ApplicationTracking = () => {
-  return (
-    <>first</>
-  )
-}
 
-export default ApplicationTracking
+import { useMemo, useState } from "react";
+import {
+  Search,
+  RefreshCw,
+  FileText,
+} from "lucide-react";
+
+import ApplicationStats from "../components/application/ApplicationStats";
+import ApplicationTable from "../components/application/ApplicationTable";
+import ApplicationDetails from "../components/application/ApplicationDetails";
+import EmptyApplications from "../components/application/EmptyApplications";
+
+import { getApplications } from "../utils/applicationStorage";
+
+const ApplicationTracking = () => {
+  const [applications, setApplications] = useState(() =>
+    getApplications()
+  );
+
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedStatus, setSelectedStatus] = useState("All");
+  const [selectedApplication, setSelectedApplication] = useState(null);
+
+  // Filter applications
+  const filteredApplications = useMemo(() => {
+    const search = searchTerm.trim().toLowerCase();
+
+    return applications
+      .filter((application) => {
+        const fullName = `${application.firstName || ""} ${
+          application.lastName || ""
+        }`.toLowerCase();
+
+        const email = (application.email || "").toLowerCase();
+
+        const reference = (application.id || "").toLowerCase();
+
+        const matchesSearch =
+          fullName.includes(search) ||
+          email.includes(search) ||
+          reference.includes(search);
+
+        const status = application.status || "Submitted";
+
+        const matchesStatus =
+          selectedStatus === "All" ||
+          status === selectedStatus;
+
+        return matchesSearch && matchesStatus;
+      })
+      .sort(
+        (a, b) =>
+          new Date(b.submittedAt || 0) -
+          new Date(a.submittedAt || 0)
+      );
+  }, [applications, searchTerm, selectedStatus]);
+
+  // Refresh application list
+  const handleRefresh = () => {
+    setApplications(getApplications());
+  };
+
+  const hasFilters =
+    searchTerm.trim() !== "" || selectedStatus !== "All";
+
+  const isEmpty = applications.length === 0;
+  const noResults = filteredApplications.length === 0;
+
+  return (
+    <div className="min-h-screen bg-slate-50 px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl">
+
+        {/* Page Heading */}
+        <div className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+          <div>
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-600">
+              <FileText size={14} />
+              CareerHub Dashboard
+            </div>
+
+            <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
+              My Applications
+            </h1>
+
+            <p className="mt-2 text-sm text-slate-500">
+              Track your job applications and review their current status.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleRefresh}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50"
+          >
+            <RefreshCw size={16} />
+            Refresh
+          </button>
+        </div>
+
+        {/* Statistics */}
+        <div className="mb-8">
+          <ApplicationStats applications={applications} />
+        </div>
+
+        {/* Application History */}
+        {!isEmpty && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+
+            <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  Your Applications
+                </h2>
+
+                <p className="mt-1 text-sm text-slate-500">
+                  {filteredApplications.length}{" "}
+                  {filteredApplications.length === 1
+                    ? "application"
+                    : "applications"}{" "}
+                  found
+                </p>
+              </div>
+
+              {/* Search and Filter */}
+              <div className="flex flex-col gap-3 sm:flex-row">
+
+                <div className="relative">
+                  <Search
+                    size={17}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+
+                  <input
+                    type="text"
+                    value={searchTerm}
+                    onChange={(event) =>
+                      setSearchTerm(event.target.value)
+                    }
+                    placeholder="Search applications..."
+                    className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 sm:w-64"
+                  />
+                </div>
+
+                <select
+                  value={selectedStatus}
+                  onChange={(event) =>
+                    setSelectedStatus(event.target.value)
+                  }
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                >
+                  <option value="All">All Statuses</option>
+                  <option value="Submitted">Submitted</option>
+                  <option value="Under Review">Under Review</option>
+                  <option value="Shortlisted">Shortlisted</option>
+                  <option value="Interview">Interview</option>
+                  <option value="Rejected">Rejected</option>
+                </select>
+              </div>
+            </div>
+
+            {noResults ? (
+              <EmptyApplications isFiltered={hasFilters} />
+            ) : (
+              <ApplicationTable
+                applications={filteredApplications}
+                onViewDetails={setSelectedApplication}
+              />
+            )}
+
+            {hasFilters && (
+              <div className="mt-4 text-right">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchTerm("");
+                    setSelectedStatus("All");
+                  }}
+                  className="text-sm font-semibold text-blue-600 hover:text-blue-700"
+                >
+                  Clear filters
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Empty Dashboard */}
+        {isEmpty && <EmptyApplications />}
+
+      </div>
+
+      {/* Application Details Modal */}
+      {selectedApplication && (
+        <ApplicationDetails
+          application={selectedApplication}
+          onClose={() => setSelectedApplication(null)}
+        />
+      )}
+    </div>
+  );
+};
+
+export default ApplicationTracking;
