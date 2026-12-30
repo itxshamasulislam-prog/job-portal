@@ -1,7 +1,16 @@
 
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { BriefcaseBusiness, User, Mail, Lock, Eye, EyeOff } from "lucide-react";
+
+import {
+  BriefcaseBusiness,
+  User,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+} from "lucide-react";
+
 import { useAuth } from "../context/AuthContext";
 
 const Signup = () => {
@@ -10,7 +19,10 @@ const Signup = () => {
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
   const [error, setError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -28,10 +40,14 @@ const Signup = () => {
     }));
 
     setError("");
+    setSuccessMessage("");
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+
+    setError("");
+    setSuccessMessage("");
 
     if (formData.password.length < 8) {
       setError("Password must contain at least 8 characters.");
@@ -43,14 +59,33 @@ const Signup = () => {
       return;
     }
 
-    const result = signup(formData);
+    setIsSubmitting(true);
 
-    if (!result.success) {
-      setError(result.message);
-      return;
+    try {
+      const result = await signup({
+        name: formData.name,
+        email: formData.email,
+        password: formData.password,
+      });
+
+      if (!result.success) {
+        setError(result.message);
+        return;
+      }
+
+      if (result.needsEmailConfirmation) {
+        setSuccessMessage(
+          "Your account has been created. Please check your email and confirm your address before logging in."
+        );
+        return;
+      }
+
+      navigate("/");
+    } catch (err) {
+      setError(err.message || "Something went wrong. Please try again.");
+    } finally {
+      setIsSubmitting(false);
     }
-
-    navigate("/");
   };
 
   const inputClass =
@@ -80,8 +115,13 @@ const Signup = () => {
             <label className="mb-2 block text-sm font-semibold text-slate-700">
               Full Name
             </label>
+
             <div className="relative">
-              <User className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+              <User
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                size={18}
+              />
+
               <input
                 type="text"
                 name="name"
@@ -89,6 +129,7 @@ const Signup = () => {
                 onChange={handleChange}
                 placeholder="Enter your full name"
                 className={inputClass}
+                autoComplete="name"
                 required
               />
             </div>
@@ -98,8 +139,13 @@ const Signup = () => {
             <label className="mb-2 block text-sm font-semibold text-slate-700">
               Email Address
             </label>
+
             <div className="relative">
-              <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+              <Mail
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                size={18}
+              />
+
               <input
                 type="email"
                 name="email"
@@ -107,6 +153,7 @@ const Signup = () => {
                 onChange={handleChange}
                 placeholder="you@example.com"
                 className={inputClass}
+                autoComplete="email"
                 required
               />
             </div>
@@ -116,8 +163,13 @@ const Signup = () => {
             <label className="mb-2 block text-sm font-semibold text-slate-700">
               Password
             </label>
+
             <div className="relative">
-              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+              <Lock
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                size={18}
+              />
+
               <input
                 type={showPassword ? "text" : "password"}
                 name="password"
@@ -125,9 +177,11 @@ const Signup = () => {
                 onChange={handleChange}
                 placeholder="At least 8 characters"
                 className={`${inputClass} pr-12`}
+                autoComplete="new-password"
                 minLength={8}
                 required
               />
+
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
@@ -143,8 +197,13 @@ const Signup = () => {
             <label className="mb-2 block text-sm font-semibold text-slate-700">
               Confirm Password
             </label>
+
             <div className="relative">
-              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+              <Lock
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                size={18}
+              />
+
               <input
                 type={showConfirmPassword ? "text" : "password"}
                 name="confirmPassword"
@@ -152,39 +211,64 @@ const Signup = () => {
                 onChange={handleChange}
                 placeholder="Confirm your password"
                 className={`${inputClass} pr-12`}
+                autoComplete="new-password"
                 required
               />
+
               <button
                 type="button"
                 onClick={() => setShowConfirmPassword((prev) => !prev)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
-                aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                aria-label={
+                  showConfirmPassword ? "Hide password" : "Show password"
+                }
               >
-                {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                {showConfirmPassword ? (
+                  <EyeOff size={18} />
+                ) : (
+                  <Eye size={18} />
+                )}
               </button>
             </div>
           </div>
 
           {error && (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
+            <p
+              role="alert"
+              className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600"
+            >
               {error}
+            </p>
+          )}
+
+          {successMessage && (
+            <p
+              role="status"
+              className="rounded-lg bg-green-50 px-3 py-3 text-sm leading-6 text-green-700"
+            >
+              {successMessage}
             </p>
           )}
 
           <button
             type="submit"
-            className="w-full rounded-xl bg-blue-600 py-3 font-semibold text-white transition hover:bg-blue-700"
+            disabled={isSubmitting}
+            className="w-full rounded-xl bg-blue-600 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Create Account
+            {isSubmitting ? "Creating Account..." : "Create Account"}
           </button>
         </form>
 
         <p className="mt-6 text-center text-sm text-slate-500">
           Already have an account?{" "}
-          <Link to="/login" className="font-semibold text-blue-600 hover:text-blue-700">
+          <Link
+            to="/login"
+            className="font-semibold text-blue-600 hover:text-blue-700"
+          >
             Log In
           </Link>
         </p>
+
       </div>
     </div>
   );

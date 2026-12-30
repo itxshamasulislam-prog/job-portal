@@ -1,5 +1,7 @@
 
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+
 import {
   ArrowLeft,
   MapPin,
@@ -13,17 +15,55 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
-import { jobs } from "../data/jobs";
 import useJobs from "../hooks/useJobs";
+import { getJobById } from "../services/jobService";
 
 const JobDetails = () => {
   const { id } = useParams();
 
-  const job = jobs.find((item) => String(item.id) === id);
+  const [job, setJob] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   const { toggleSaveJob, isJobSaved } = useJobs();
 
-  if (!job) {
+  useEffect(() => {
+    const fetchJob = async () => {
+      try {
+        setLoading(true);
+        setError("");
+        setJob(null);
+
+        const jobData = await getJobById(id);
+
+        setJob(jobData);
+      } catch (err) {
+        console.error("Failed to fetch job:", err.message);
+        setError("Unable to load this job. It may have been removed or the link is incorrect.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchJob();
+  }, [id]);
+
+  // Loading State
+  if (loading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="text-center">
+          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-blue-100 border-t-blue-600" />
+          <p className="mt-4 text-sm font-medium text-slate-500">
+            Loading job details...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // Error / Job Not Found State
+  if (error || !job) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">
         <BriefcaseBusiness size={45} className="text-slate-300" />
@@ -32,8 +72,8 @@ const JobDetails = () => {
           Job Not Found
         </h2>
 
-        <p className="mt-2 text-slate-500">
-          This job may have been removed or the link is incorrect.
+        <p className="mt-2 max-w-md text-slate-500">
+          {error || "This job may have been removed or the link is incorrect."}
         </p>
 
         <Link

@@ -1,6 +1,6 @@
 
 import { useContext } from "react";
-import { JobContext } from "../context/JobContext";
+import JobContext from "../context/JobContext";
 
 const useJobs = () => {
   const context = useContext(JobContext);

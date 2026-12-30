@@ -110,4 +110,22 @@ export const applicationSchema = z.object({
 
   // Skills
   skills: z.string().trim().min(2, "Please enter your skills"),
+
+  // Resume
+resume: z
+  .instanceof(File, {
+    message: "Please upload your resume.",
+  })
+  .refine(
+    (file) => file.size <= 5 * 1024 * 1024,
+    "Resume must not exceed 5 MB."
+  )
+  .refine(
+    (file) => {
+      const extension = file.name.split(".").pop()?.toLowerCase();
+
+      return ["pdf", "doc", "docx"].includes(extension);
+    },
+    "Only PDF, DOC and DOCX files are allowed."
+  ), 
 });

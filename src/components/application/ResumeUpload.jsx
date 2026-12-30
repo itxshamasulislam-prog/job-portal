@@ -241,8 +241,7 @@ const ResumeUpload = ({
 
           <div className="mt-5 flex items-center gap-2 border-t border-green-100 pt-4 text-sm font-medium text-green-700">
             <CheckCircle2 size={17} />
-            Resume uploaded successfully
-          </div>
+             Resume selected successfully          </div>
 
           {previewUrl && (
             <div className="mt-5">

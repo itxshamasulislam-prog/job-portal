@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+
 import {
   BriefcaseBusiness,
   Mail,
@@ -17,6 +18,7 @@ const Login = () => {
 
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [formData, setFormData] = useState({
     email: "",
@@ -34,17 +36,26 @@ const Login = () => {
     setError("");
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
-    const result = login(formData);
+    setError("");
+    setIsSubmitting(true);
 
-    if (!result.success) {
-      setError(result.message);
-      return;
+    try {
+      const result = await login(formData);
+
+      if (!result.success) {
+        setError(result.message);
+        return;
+      }
+
+      navigate("/");
+    } catch (err) {
+      setError(err.message || "Something went wrong. Please try again.");
+    } finally {
+      setIsSubmitting(false);
     }
-
-    navigate("/");
   };
 
   const inputClass =
@@ -88,6 +99,7 @@ const Login = () => {
                 onChange={handleChange}
                 placeholder="you@example.com"
                 className={inputClass}
+                autoComplete="email"
                 required
               />
             </div>
@@ -111,6 +123,7 @@ const Login = () => {
                 onChange={handleChange}
                 placeholder="Enter your password"
                 className={`${inputClass} pr-12`}
+                autoComplete="current-password"
                 required
               />
 
@@ -126,16 +139,20 @@ const Login = () => {
           </div>
 
           {error && (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
+            <p
+              role="alert"
+              className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600"
+            >
               {error}
             </p>
           )}
 
           <button
             type="submit"
-            className="w-full rounded-xl bg-blue-600 py-3 font-semibold text-white transition hover:bg-blue-700"
+            disabled={isSubmitting}
+            className="w-full rounded-xl bg-blue-600 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Log In
+            {isSubmitting ? "Logging In..." : "Log In"}
           </button>
         </form>
 
@@ -148,6 +165,7 @@ const Login = () => {
             Sign Up
           </Link>
         </p>
+
       </div>
     </div>
   );
