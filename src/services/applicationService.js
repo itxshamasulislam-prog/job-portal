@@ -3,7 +3,9 @@ import { supabase } from "../lib/supabaseClient";
 
 const RESUME_BUCKET = "resumes";
 
-// Upload resume to Supabase Storage
+// ==========================================
+// Upload Resume to Supabase Storage
+// ==========================================
 const uploadResume = async (file, userId) => {
   if (!file) {
     throw new Error("Resume file is missing.");
@@ -37,7 +39,9 @@ const uploadResume = async (file, userId) => {
   };
 };
 
-// Submit a new job application
+// ==========================================
+// Submit New Job Application
+// ==========================================
 export const submitApplication = async (
   applicationData,
   userId,
@@ -46,7 +50,6 @@ export const submitApplication = async (
   let uploadedResume = null;
 
   try {
-    // Debug: Check whether resume is received as a File
     console.log("Application data:", applicationData);
     console.log("Resume received:", applicationData.resume);
     console.log(
@@ -54,20 +57,17 @@ export const submitApplication = async (
       applicationData.resume instanceof File
     );
 
-    // Validate resume before uploading
     if (!(applicationData.resume instanceof File)) {
       throw new Error(
         "Invalid resume file. Please upload your resume again."
       );
     }
 
-    // Upload resume to Supabase Storage
     uploadedResume = await uploadResume(
       applicationData.resume,
       userId
     );
 
-    // Prepare application data for Supabase
     const applicationPayload = {
       user_id: userId,
       job_id: jobId || null,
@@ -87,13 +87,11 @@ export const submitApplication = async (
 
       skills: applicationData.skills,
 
-      // Store resume metadata in the applications table
       resume: uploadedResume,
 
       status: "Submitted",
     };
 
-    // Insert application into Supabase
     const { data, error } = await supabase
       .from("applications")
       .insert([applicationPayload])
@@ -108,7 +106,6 @@ export const submitApplication = async (
 
     return data;
   } catch (error) {
-    // Remove uploaded resume if application insertion fails
     if (uploadedResume?.path) {
       const { error: cleanupError } = await supabase.storage
         .from(RESUME_BUCKET)
@@ -126,4 +123,70 @@ export const submitApplication = async (
 
     throw error;
   }
+};
+
+// ==========================================
+// Fetch Applications for Logged-in User
+// ==========================================
+export const getApplicationsByUser = async (userId) => {
+  if (!userId) {
+    throw new Error("User ID is required to fetch applications.");
+  }
+
+  const { data, error } = await supabase
+    .from("applications")
+    .select("*")
+    .eq("user_id", userId)
+    .order("submitted_at", {
+      ascending: false,
+    });
+
+  if (error) {
+    console.error("Error fetching applications:", error);
+    throw error;
+  }
+
+  return data || [];
+};
+
+// ==========================================
+// Generate Secure Resume Download URL
+// ==========================================
+export const getResumeDownloadUrl = async (filePath) => {
+  if (!filePath) {
+    throw new Error("Resume file path is missing.");
+  }
+
+  const { data, error } = await supabase.storage
+    .from(RESUME_BUCKET)
+    .createSignedUrl(filePath, 60);
+
+  if (error) {
+    console.error("Resume download URL error:", error);
+    throw error;
+  }
+
+  return data.signedUrl;
+};
+ 
+// ==========================================
+// Fetch Single Application by ID
+// ==========================================
+export const getApplicationById = async (applicationId) => {
+  if (!applicationId) {
+    throw new Error("Application ID is required.");
+  }
+
+  const { data, error } = await supabase
+    .from("applications")
+    .select("*")
+    .eq("id", applicationId)
+    .single();
+
+  if (error) {
+    console.error("Error fetching application:", error);
+    throw error;
+  }
+
+  return data;
 };

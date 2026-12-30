@@ -1,4 +1,6 @@
 
+import { useState } from "react";
+
 import {
   X,
   User,
@@ -10,10 +12,18 @@ import {
   Code2,
   FileText,
   CalendarDays,
+  Download,
+  LoaderCircle,
+  AlertCircle,
 } from "lucide-react";
 
 import ApplicationStatusBadge from "./ApplicationStatusBadge";
 
+import {
+  getResumeDownloadUrl,
+} from "../../services/applicationService";
+
+// Format dates
 const formatDate = (date) => {
   if (!date) return "Not provided";
 
@@ -30,21 +40,25 @@ const formatDate = (date) => {
   });
 };
 
+// Reusable detail item
 const DetailItem = ({ label, children }) => (
   <div className="min-w-0">
     <p className="mb-1 text-xs font-medium text-slate-400">
       {label}
     </p>
+
     <div className="break-words text-sm text-slate-700">
       {children || "Not provided"}
     </div>
   </div>
 );
 
+// Reusable detail section
 const DetailSection = ({ title, icon: Icon, children }) => (
   <section className="rounded-xl border border-slate-200 p-5">
     <div className="mb-5 flex items-center gap-2">
       <Icon size={19} className="text-blue-600" />
+
       <h3 className="font-semibold text-slate-800">
         {title}
       </h3>
@@ -58,15 +72,76 @@ const ApplicationDetails = ({
   application,
   onClose,
 }) => {
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
+
   if (!application) return null;
+
+  // Support both Supabase and frontend field names
+  const firstName =
+    application.firstName || application.first_name || "";
+
+  const lastName =
+    application.lastName || application.last_name || "";
+
+  const submittedAt =
+    application.submittedAt ||
+    application.submitted_at ||
+    application.createdAt ||
+    application.created_at;
+
+  const hasNoExperience =
+    application.hasNoExperience ??
+    application.has_no_experience ??
+    false;
+
+  const experiences = Array.isArray(application.experiences)
+    ? application.experiences
+    : [];
+
+  const education = Array.isArray(application.education)
+    ? application.education
+    : [];
 
   const skills = (application.skills || "")
     .split(/[,\n]/)
     .map((skill) => skill.trim())
     .filter(Boolean);
 
-  const experiences = application.experiences || [];
-  const education = application.education || [];
+  const resume = application.resume;
+
+  // Download resume securely from Supabase Storage
+  const handleResumeDownload = async () => {
+    if (!resume?.path) {
+      setDownloadError("Resume file path is unavailable.");
+      return;
+    }
+
+    try {
+      setIsDownloading(true);
+      setDownloadError("");
+
+      const signedUrl = await getResumeDownloadUrl(resume.path);
+
+      // Open the temporary download URL
+      const link = document.createElement("a");
+
+      link.href = signedUrl;
+      link.download = resume.name || "resume";
+
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (error) {
+      console.error("Resume download failed:", error);
+
+      setDownloadError(
+        error.message || "Unable to download resume. Please try again."
+      );
+    } finally {
+      setIsDownloading(false);
+    }
+  };
 
   return (
     <div
@@ -132,7 +207,7 @@ const ApplicationDetails = ({
 
               <p className="mt-2 flex items-center gap-1 text-sm font-medium text-slate-700">
                 <CalendarDays size={15} />
-                {formatDate(application.submittedAt)}
+                {formatDate(submittedAt)}
               </p>
             </div>
           </div>
@@ -143,8 +218,9 @@ const ApplicationDetails = ({
             icon={User}
           >
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+
               <DetailItem label="Full Name">
-                {application.firstName} {application.lastName}
+                {`${firstName} ${lastName}`.trim()}
               </DetailItem>
 
               <DetailItem label="Email">
@@ -191,6 +267,7 @@ const ApplicationDetails = ({
                   "Not provided"
                 )}
               </DetailItem>
+
             </div>
           </DetailSection>
 
@@ -199,7 +276,7 @@ const ApplicationDetails = ({
             title="Work Experience"
             icon={BriefcaseBusiness}
           >
-            {application.hasNoExperience ? (
+            {hasNoExperience ? (
               <p className="text-sm text-slate-500">
                 No previous work experience.
               </p>
@@ -294,7 +371,10 @@ const ApplicationDetails = ({
           </DetailSection>
 
           {/* Skills */}
-          <DetailSection title="Skills" icon={Code2}>
+          <DetailSection
+            title="Skills"
+            icon={Code2}
+          >
             {skills.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {skills.map((skill, index) => (
@@ -314,34 +394,64 @@ const ApplicationDetails = ({
           </DetailSection>
 
           {/* Resume */}
-          <DetailSection title="Resume" icon={FileText}>
-            {application.resume?.name ? (
-              <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-4">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-600">
-                  <FileText size={22} />
+          <DetailSection
+            title="Resume"
+            icon={FileText}
+          >
+            {resume?.name ? (
+              <div className="rounded-xl bg-slate-50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-600">
+                      <FileText size={22} />
+                    </div>
+
+                    <div className="min-w-0">
+                      <p className="break-all text-sm font-semibold text-slate-800">
+                        {resume.name}
+                      </p>
+
+                      <p className="mt-1 text-xs text-slate-500">
+                        {resume.size
+                          ? `${(resume.size / (1024 * 1024)).toFixed(2)} MB`
+                          : "File size unavailable"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleResumeDownload}
+                    disabled={isDownloading || !resume.path}
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isDownloading ? (
+                      <LoaderCircle
+                        size={16}
+                        className="animate-spin"
+                      />
+                    ) : (
+                      <Download size={16} />
+                    )}
+
+                    {isDownloading ? "Preparing..." : "Download"}
+                  </button>
+
                 </div>
 
-                <div className="min-w-0">
-                  <p className="break-all text-sm font-semibold text-slate-800">
-                    {application.resume.name}
+                {downloadError && (
+                  <p className="mt-3 flex items-center gap-2 text-xs text-red-600">
+                    <AlertCircle size={14} />
+                    {downloadError}
                   </p>
-
-                  <p className="mt-1 text-xs text-slate-500">
-                    {application.resume.size
-                      ? `${(application.resume.size / (1024 * 1024)).toFixed(2)} MB`
-                      : "File size unavailable"}
-                  </p>
-                </div>
+                )}
               </div>
             ) : (
               <p className="text-sm text-slate-500">
                 No resume information available.
               </p>
             )}
-
-            <p className="mt-3 text-xs text-slate-400">
-              Only resume metadata is stored in this frontend demo. The original file is not available for download.
-            </p>
           </DetailSection>
 
         </div>

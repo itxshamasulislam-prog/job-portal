@@ -5,9 +5,10 @@ import {
   CheckCircle2,
   XCircle,
   Users,
+  CalendarCheck,
 } from "lucide-react";
 
-const ApplicationStats = ({ applications }) => {
+const ApplicationStats = ({ applications = [] }) => {
   const stats = [
     {
       title: "Total Applications",
@@ -40,6 +41,14 @@ const ApplicationStats = ({ applications }) => {
       color: "bg-green-50 text-green-600",
     },
     {
+      title: "Interview",
+      value: applications.filter(
+        (item) => item.status === "Interview"
+      ).length,
+      icon: CalendarCheck,
+      color: "bg-purple-50 text-purple-600",
+    },
+    {
       title: "Rejected",
       value: applications.filter(
         (item) => item.status === "Rejected"
@@ -50,7 +59,7 @@ const ApplicationStats = ({ applications }) => {
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
       {stats.map((stat) => {
         const Icon = stat.icon;
 
