@@ -1,9 +1,10 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Search,
   RefreshCw,
   FileText,
+  AlertCircle,
 } from "lucide-react";
 
 import ApplicationStats from "../components/application/ApplicationStats";
@@ -11,16 +12,68 @@ import ApplicationTable from "../components/application/ApplicationTable";
 import ApplicationDetails from "../components/application/ApplicationDetails";
 import EmptyApplications from "../components/application/EmptyApplications";
 
-import { getApplications } from "../utils/applicationStorage";
+import { getApplicationsByUser } from "../services/applicationService";
+import { useAuth } from "../context/AuthContext";
 
 const ApplicationTracking = () => {
-  const [applications, setApplications] = useState(() =>
-    getApplications()
-  );
+  const { user, authLoading } = useAuth();
 
+  const [applications, setApplications] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("All");
   const [selectedApplication, setSelectedApplication] = useState(null);
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // Fetch applications from Supabase
+  const loadApplications = async () => {
+    if (!user?.id) {
+      setApplications([]);
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+      setError("");
+
+      const data = await getApplicationsByUser(user.id);
+
+      // Convert Supabase database fields into frontend fields
+      const formattedApplications = data.map((application) => ({
+        ...application,
+
+        firstName: application.first_name,
+        lastName: application.last_name,
+
+        hasNoExperience: application.has_no_experience,
+
+        submittedAt: application.submitted_at,
+        createdAt: application.created_at,
+
+        // Keep the original resume metadata
+        resume: application.resume,
+      }));
+
+      setApplications(formattedApplications);
+    } catch (err) {
+      console.error("Failed to load applications:", err);
+
+      setError(
+        err.message || "Unable to load your applications. Please try again."
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Load applications when authentication is ready
+  useEffect(() => {
+    if (!authLoading) {
+      loadApplications();
+    }
+  }, [user?.id, authLoading]);
 
   // Filter applications
   const filteredApplications = useMemo(() => {
@@ -34,7 +87,7 @@ const ApplicationTracking = () => {
 
         const email = (application.email || "").toLowerCase();
 
-        const reference = (application.id || "").toLowerCase();
+        const reference = String(application.id || "").toLowerCase();
 
         const matchesSearch =
           fullName.includes(search) ||
@@ -51,14 +104,14 @@ const ApplicationTracking = () => {
       })
       .sort(
         (a, b) =>
-          new Date(b.submittedAt || 0) -
-          new Date(a.submittedAt || 0)
+          new Date(b.submittedAt || b.createdAt || 0) -
+          new Date(a.submittedAt || a.createdAt || 0)
       );
   }, [applications, searchTerm, selectedStatus]);
 
-  // Refresh application list
+  // Refresh applications
   const handleRefresh = () => {
-    setApplications(getApplications());
+    loadApplications();
   };
 
   const hasFilters =
@@ -91,10 +144,14 @@ const ApplicationTracking = () => {
           <button
             type="button"
             onClick={handleRefresh}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50"
+            disabled={isLoading || authLoading}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <RefreshCw size={16} />
-            Refresh
+            <RefreshCw
+              size={16}
+              className={isLoading ? "animate-spin" : ""}
+            />
+            {isLoading ? "Refreshing..." : "Refresh"}
           </button>
         </div>
 
@@ -103,8 +160,48 @@ const ApplicationTracking = () => {
           <ApplicationStats applications={applications} />
         </div>
 
+        {/* Loading State */}
+        {isLoading && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
+            <RefreshCw
+              size={28}
+              className="mx-auto animate-spin text-blue-600"
+            />
+
+            <p className="mt-4 text-sm font-medium text-slate-600">
+              Loading your applications...
+            </p>
+          </div>
+        )}
+
+        {/* Error State */}
+        {!isLoading && error && (
+          <div className="rounded-2xl border border-red-200 bg-white p-8 text-center shadow-sm">
+            <AlertCircle
+              size={32}
+              className="mx-auto text-red-500"
+            />
+
+            <h2 className="mt-3 text-lg font-bold text-slate-900">
+              Something went wrong
+            </h2>
+
+            <p className="mt-2 text-sm text-slate-500">
+              {error}
+            </p>
+
+            <button
+              type="button"
+              onClick={handleRefresh}
+              className="mt-5 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
+            >
+              Try Again
+            </button>
+          </div>
+        )}
+
         {/* Application History */}
-        {!isEmpty && (
+        {!isLoading && !error && !isEmpty && (
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
 
             <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -159,6 +256,7 @@ const ApplicationTracking = () => {
               </div>
             </div>
 
+            {/* Application Table */}
             {noResults ? (
               <EmptyApplications isFiltered={hasFilters} />
             ) : (
@@ -168,6 +266,7 @@ const ApplicationTracking = () => {
               />
             )}
 
+            {/* Clear Filters */}
             {hasFilters && (
               <div className="mt-4 text-right">
                 <button
@@ -186,7 +285,9 @@ const ApplicationTracking = () => {
         )}
 
         {/* Empty Dashboard */}
-        {isEmpty && <EmptyApplications />}
+        {!isLoading && !error && isEmpty && (
+          <EmptyApplications />
+        )}
 
       </div>
 

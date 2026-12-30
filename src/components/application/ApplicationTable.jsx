@@ -19,9 +19,28 @@ const formatDate = (date) => {
 };
 
 const ApplicationTable = ({
-  applications,
+  applications = [],
   onViewDetails,
 }) => {
+  const getApplicantName = (application) => {
+    const firstName =
+      application.firstName || application.first_name || "";
+
+    const lastName =
+      application.lastName || application.last_name || "";
+
+    return `${firstName} ${lastName}`.trim() || "Applicant";
+  };
+
+  const getApplicationDate = (application) => {
+    return (
+      application.submittedAt ||
+      application.submitted_at ||
+      application.createdAt ||
+      application.created_at
+    );
+  };
+
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="border-b border-slate-100 px-5 py-5 sm:px-6">
@@ -69,12 +88,11 @@ const ApplicationTable = ({
               >
                 <td className="px-6 py-5">
                   <p className="font-semibold text-slate-800">
-                    {application.firstName}{" "}
-                    {application.lastName}
+                    {getApplicantName(application)}
                   </p>
 
                   <p className="mt-1 text-xs text-slate-500">
-                    {application.email}
+                    {application.email || "Email unavailable"}
                   </p>
                 </td>
 
@@ -86,7 +104,7 @@ const ApplicationTable = ({
 
                 <td className="px-6 py-5">
                   <span className="text-sm text-slate-600">
-                    {formatDate(application.submittedAt)}
+                    {formatDate(getApplicationDate(application))}
                   </span>
                 </td>
 
@@ -99,7 +117,7 @@ const ApplicationTable = ({
                 <td className="px-6 py-5 text-right">
                   <button
                     type="button"
-                    onClick={() => onViewDetails(application)}
+                    onClick={() => onViewDetails?.(application)}
                     className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600"
                   >
                     <Eye size={15} />
@@ -122,12 +140,11 @@ const ApplicationTable = ({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <h3 className="font-semibold text-slate-800">
-                  {application.firstName}{" "}
-                  {application.lastName}
+                  {getApplicantName(application)}
                 </h3>
 
                 <p className="mt-1 break-all text-xs text-slate-500">
-                  {application.email}
+                  {application.email || "Email unavailable"}
                 </p>
               </div>
 
@@ -143,13 +160,13 @@ const ApplicationTable = ({
               </span>
 
               <span>
-                {formatDate(application.submittedAt)}
+                {formatDate(getApplicationDate(application))}
               </span>
             </div>
 
             <button
               type="button"
-              onClick={() => onViewDetails(application)}
+              onClick={() => onViewDetails?.(application)}
               className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-blue-50 hover:text-blue-600"
             >
               <Eye size={16} />
