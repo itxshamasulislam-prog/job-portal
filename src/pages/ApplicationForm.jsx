@@ -1,6 +1,8 @@
+
 import { useState } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+
 import {
   ArrowLeft,
   ArrowRight,
@@ -14,6 +16,7 @@ import PersonalInformation from "../components/application/PersonalInformation";
 import WorkExperience from "../components/application/WorkExperience";
 import Education from "../components/application/Education";
 import Skills from "../components/application/Skills";
+import ResumeUpload from "../components/application/ResumeUpload";
 import ReviewApplication from "../components/application/ReviewApplication";
 
 import { applicationSchema } from "../utils/validators";
@@ -54,6 +57,7 @@ const initialValues = {
   ],
 
   skills: "",
+  resume: null,
 };
 
 const ApplicationForm = () => {
@@ -65,6 +69,7 @@ const ApplicationForm = () => {
     control,
     trigger,
     getValues,
+    setValue,
     watch,
     handleSubmit,
     formState: { errors, isSubmitting },
@@ -75,6 +80,7 @@ const ApplicationForm = () => {
     shouldUnregister: false,
   });
 
+  // Work Experience
   const {
     fields: experienceFields,
     append: appendExperience,
@@ -84,6 +90,7 @@ const ApplicationForm = () => {
     name: "experiences",
   });
 
+  // Education
   const {
     fields: educationFields,
     append: appendEducation,
@@ -93,6 +100,7 @@ const ApplicationForm = () => {
     name: "education",
   });
 
+  // Navigate to next step
   const handleNext = async () => {
     let fieldsToValidate = [];
 
@@ -120,20 +128,37 @@ const ApplicationForm = () => {
       fieldsToValidate = ["skills"];
     }
 
+    if (currentStep === 5) {
+      fieldsToValidate = ["resume"];
+    }
+
     const isValid = await trigger(fieldsToValidate);
 
     if (isValid) {
-      setCurrentStep((previous) => Math.min(previous + 1, 5));
+      setCurrentStep((previous) => Math.min(previous + 1, 6));
     }
   };
 
+  // Navigate to previous step
   const handlePrevious = () => {
     setCurrentStep((previous) => Math.max(previous - 1, 1));
   };
 
+  // Submit application
   const onSubmit = (data) => {
+    // Store resume metadata rather than the raw File object.
+    const resumeMetadata = data.resume
+      ? {
+          name: data.resume.name,
+          size: data.resume.size,
+          type: data.resume.type,
+          lastModified: data.resume.lastModified,
+        }
+      : null;
+
     const application = {
       ...data,
+      resume: resumeMetadata,
       id: `APP-${Date.now()}`,
       submittedAt: new Date().toISOString(),
       status: "Submitted",
@@ -158,6 +183,7 @@ const ApplicationForm = () => {
       setSubmittedApplication(application);
     } catch (error) {
       console.error("Unable to save application:", error);
+
       alert(
         "Your application could not be saved. Please check your browser storage and try again."
       );
@@ -169,6 +195,7 @@ const ApplicationForm = () => {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
         <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+
           <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-green-50 text-green-600">
             <CheckCircle2 size={36} />
           </div>
@@ -200,6 +227,14 @@ const ApplicationForm = () => {
             </p>
 
             <p className="mt-3 text-xs font-medium text-slate-400">
+              Resume
+            </p>
+
+            <p className="mt-1 text-sm font-medium text-slate-800">
+              {submittedApplication.resume?.name || "Not provided"}
+            </p>
+
+            <p className="mt-3 text-xs font-medium text-slate-400">
               Status
             </p>
 
@@ -215,6 +250,7 @@ const ApplicationForm = () => {
           >
             Explore More Jobs
           </button>
+
         </div>
       </div>
     );
@@ -223,6 +259,7 @@ const ApplicationForm = () => {
   return (
     <div className="min-h-screen bg-slate-50 px-4 py-10 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-4xl">
+
         {/* Page Heading */}
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-white">
@@ -240,11 +277,12 @@ const ApplicationForm = () => {
 
         {/* Form Card */}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+
           <div className="mb-10">
             <FormProgress currentStep={currentStep} />
           </div>
 
-          {/* Step 1 */}
+          {/* Step 1: Personal Information */}
           {currentStep === 1 && (
             <PersonalInformation
               register={register}
@@ -252,7 +290,7 @@ const ApplicationForm = () => {
             />
           )}
 
-          {/* Step 2 */}
+          {/* Step 2: Work Experience */}
           {currentStep === 2 && (
             <WorkExperience
               register={register}
@@ -264,7 +302,7 @@ const ApplicationForm = () => {
             />
           )}
 
-          {/* Step 3 */}
+          {/* Step 3: Education */}
           {currentStep === 3 && (
             <Education
               register={register}
@@ -276,18 +314,33 @@ const ApplicationForm = () => {
             />
           )}
 
-          {/* Step 4 */}
+          {/* Step 4: Skills */}
           {currentStep === 4 && (
-            <Skills register={register} errors={errors} />
+            <Skills
+              register={register}
+              errors={errors}
+            />
           )}
 
-          {/* Step 5 */}
+          {/* Step 5: Resume Upload */}
           {currentStep === 5 && (
-            <ReviewApplication data={getValues()} />
+            <ResumeUpload
+              resume={watch("resume")}
+              setValue={setValue}
+              error={errors.resume}
+            />
+          )}
+
+          {/* Step 6: Review Application */}
+          {currentStep === 6 && (
+            <ReviewApplication
+              data={getValues()}
+            />
           )}
 
           {/* Navigation */}
           <div className="mt-10 flex items-center justify-between border-t border-slate-100 pt-6">
+
             <button
               type="button"
               onClick={handlePrevious}
@@ -298,7 +351,8 @@ const ApplicationForm = () => {
               Previous
             </button>
 
-            {currentStep < 5 && (
+            {/* Continue: Steps 1 to 5 */}
+            {currentStep < 6 && (
               <button
                 type="button"
                 onClick={handleNext}
@@ -309,7 +363,8 @@ const ApplicationForm = () => {
               </button>
             )}
 
-            {currentStep === 5 && (
+            {/* Submit: Step 6 */}
+            {currentStep === 6 && (
               <button
                 type="button"
                 onClick={handleSubmit(onSubmit)}
@@ -320,12 +375,14 @@ const ApplicationForm = () => {
                 Submit Application
               </button>
             )}
+
           </div>
         </div>
 
         <p className="mt-6 text-center text-xs text-slate-400">
           Your application information is stored locally in this demo.
         </p>
+
       </div>
     </div>
   );

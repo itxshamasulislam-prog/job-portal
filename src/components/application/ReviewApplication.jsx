@@ -7,6 +7,7 @@ import {
   Phone,
   MapPin,
   Link2,
+  FileText,
 } from "lucide-react";
 
 const ReviewApplication = ({ data }) => {
@@ -52,7 +53,7 @@ const ReviewApplication = ({ data }) => {
             <ReviewItem label="LinkedIn">
   <Link2 size={14} className="mr-1 inline" />
   {data.linkedin || "Not provided"}
-</ReviewItem>
+   </ReviewItem>
 
             <ReviewItem label="Portfolio">
               {data.portfolio || "Not provided"}
@@ -145,6 +146,29 @@ const ReviewApplication = ({ data }) => {
             ))}
           </div>
         </ReviewSection>
+
+
+        {/* Resume */}
+<ReviewSection title="Resume" icon={FileText}>
+  <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-4">
+    <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-blue-100 text-blue-600">
+      <FileText size={22} />
+    </div>
+
+    <div className="min-w-0">
+      <p className="truncate text-sm font-semibold text-slate-800">
+        {data.resume?.name || "No resume uploaded"}
+      </p>
+
+      {data.resume && (
+        <p className="mt-1 text-xs text-slate-500">
+          {(data.resume.size / (1024 * 1024)).toFixed(2)} MB
+        </p>
+      )}
+    </div>
+  </div>
+</ReviewSection>
+
       </div>
 
       <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4">
